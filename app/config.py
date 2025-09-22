@@ -41,6 +41,7 @@ class ValidationExpectation(BaseModel):
 class DriftConfig(BaseModel):
     method: str = "ks"
     p_value_threshold: float = 0.01
+    psi_threshold: float = 0.2
 
 
 class ValidationConfig(BaseModel):
@@ -63,6 +64,7 @@ class Config(BaseModel):
     alerts: AlertsConfig = Field(default_factory=AlertsConfig)
     validation: ValidationConfig = Field(default_factory=ValidationConfig)
     dashboard: DashboardConfig = Field(default_factory=DashboardConfig)
+    staleness_threshold_seconds: int = Field(default=600, alias="staleness.threshold_seconds")
 
 
 def _env_override(value: Any, env_key: str | None) -> Any:

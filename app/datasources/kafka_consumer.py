@@ -9,6 +9,7 @@ from confluent_kafka import Consumer
 
 from app.config import load_config
 from app.monitoring.metrics import EVENTS_CONSUMED
+from app.validation.record_schema import FeatureRecord
 from app.utils.logging import get_logger
 
 
@@ -42,6 +43,8 @@ def run_consumer(process_record: Callable[[Dict[str, Any]], None]) -> None:
                 continue
             try:
                 data = json.loads(msg.value().decode("utf-8"))
+                # schema validation
+                FeatureRecord.model_validate(data)
                 process_record(data)
                 EVENTS_CONSUMED.labels(topic=topic).inc()
             except Exception as exc:  # noqa: BLE001

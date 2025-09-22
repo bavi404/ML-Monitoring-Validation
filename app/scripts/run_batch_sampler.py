@@ -7,7 +7,7 @@ import pandas as pd
 
 from app.datasources.spark_batch import get_spark, read_df, sample_features
 from app.utils.logging import get_logger
-from app.validation.validator import Validator
+from app.processing.processor import Processor
 
 
 logger = get_logger(__name__)
@@ -36,8 +36,8 @@ def main() -> None:
         ref_df = sample_features(ref_df, limit=args.limit)
         ref_pdf = ref_df.toPandas()
 
-    validator = Validator()
-    validator.validate_batch(pdf, reference_df=ref_pdf)
+    proc = Processor()
+    proc.process_batch(pdf, reference_df=ref_pdf)
     logger.info("Batch validation completed")
 
 

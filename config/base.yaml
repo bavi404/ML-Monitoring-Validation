@@ -32,6 +32,10 @@ validation:
   drift:
     method: ks
     p_value_threshold: 0.01
+    psi_threshold: 0.2
+
+staleness:
+  threshold_seconds: 600
 
 dashboard:
   refresh_seconds: 5
