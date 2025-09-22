@@ -1,0 +1,38 @@
+app:
+  name: feature-monitor
+  metrics_port: ${METRICS_PORT:9000}
+
+streaming:
+  kafka:
+    bootstrap_servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
+    topic: ${KAFKA_TOPIC:feature-events}
+    group_id: ${KAFKA_GROUP_ID:feature-monitor}
+
+alerts:
+  slack_webhook: ${ALERT_SLACK_WEBHOOK:}
+  email:
+    smtp_host: ${SMTP_HOST:}
+    smtp_port: ${SMTP_PORT:587}
+    smtp_user: ${SMTP_USER:}
+    smtp_password: ${SMTP_PASSWORD:}
+    from_addr: ${ALERT_EMAIL_FROM:no-reply@example.com}
+    to_addr: ${ALERT_EMAIL_TO:}
+
+validation:
+  expectations:
+    - name: feature_value_non_null
+      column: feature_value
+      type: not_null
+    - name: feature_value_in_range
+      column: feature_value
+      type: range
+      params:
+        min: 0
+        max: 100
+  drift:
+    method: ks
+    p_value_threshold: 0.01
+
+dashboard:
+  refresh_seconds: 5
+

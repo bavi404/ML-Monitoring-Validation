@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feature-monitor
+  labels:
+    app: feature-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: feature-monitor
+  template:
+    metadata:
+      labels:
+        app: feature-monitor
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9000"
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/example/feature-monitor:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: APP_CONFIG_PATH
+              value: /config/base.yaml
+            - name: METRICS_PORT
+              value: "9000"
+            - name: ALERTS_FILE
+              value: /data/alerts.jsonl
+          ports:
+            - name: http
+              containerPort: 8501
+            - name: metrics
+              containerPort: 9000
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: data
+              mountPath: /data
+          command: ["bash", "-lc", "python -m app.monitoring.metrics_server & streamlit run app/dashboard.py --server.port 8501 --server.address 0.0.0.0"]
+      volumes:
+        - name: config
+          configMap:
+            name: feature-monitor-config
+            items:
+              - key: base.yaml
+                path: base.yaml
+        - name: data
+          emptyDir: {}
+
