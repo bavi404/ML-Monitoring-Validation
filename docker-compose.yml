@@ -35,6 +35,18 @@ services:
       - "8000:8000"
     command: bash -lc "uvicorn app.metrics_store.api:app --host 0.0.0.0 --port 8000"
 
+  fastapi-api:
+    build: .
+    depends_on:
+      - metrics
+    environment:
+      - METRICS_DB_PATH=/app/data/metrics.db
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "8001:8000"
+    command: bash -lc "uvicorn src.feature_monitor.api:app --host 0.0.0.0 --port 8000"
+
   feature-producer:
     build: .
     depends_on:
@@ -55,6 +67,17 @@ services:
       - ./data:/app/data
       - ./config:/app/config
     command: bash -lc "python - <<'PY'\nfrom app.datasources.kafka_consumer import run_consumer\nfrom app.processing.processor import Processor\nimport pandas as pd\nproc = Processor()\nrun_consumer(lambda r: proc.process_batch(pd.DataFrame([r])))\nPY"
+
+  feature-stream-consumer:
+    build: .
+    depends_on:
+      - kafka
+      - metrics
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - KAFKA_TOPIC=feature-events
+      - METRICS_API=http://metrics:8000
+    command: bash -lc "python -m src.feature_monitor.stream_consumer"
 
   alert-worker:
     build: .
