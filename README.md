@@ -2,13 +2,36 @@
 
 Monitor ML feature data quality and drift across batch and streaming pipelines. Provides metrics, alerts (Slack/email), and a lightweight Streamlit dashboard. Runs locally via Docker Compose and can be deployed to Kubernetes.
 
+## Architecture
+
+```
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│   Data Sources  │    │   Processing    │    │   Monitoring    │
+├─────────────────┤    ├─────────────────┤    ├─────────────────┤
+│ • Kafka Topics  │───▶│ • Stream Consumer│───▶│ • Metrics Store │
+│ • Parquet/CSV   │    │ • Spark Jobs    │    │ • Alert Worker  │
+│ • Feature Store │    │ • Validators    │    │ • Dashboard     │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+                                │                       │
+                                ▼                       ▼
+                       ┌─────────────────┐    ┌─────────────────┐
+                       │   Validation    │    │   Observability │
+                       ├─────────────────┤    ├─────────────────┤
+                       │ • Schema Checks │    │ • Prometheus    │
+                       │ • Drift Detection│    │ • Grafana       │
+                       │ • Staleness     │    │ • Alerts        │
+                       └─────────────────┘    └─────────────────┘
+```
+
 ## Features
-- Batch sampling via Spark from files or tables
-- Streaming validation from Kafka topics
-- Data quality expectations and drift detection
-- Prometheus metrics export and Grafana dashboards
-- Streamlit dashboard for quick insights
-- Slack webhook or SMTP email alerts
+- **Batch Processing**: Spark jobs for parquet/CSV feature sampling
+- **Streaming**: aiokafka-based consumer for real-time validation
+- **Drift Detection**: PSI, KS test, Chi-squared, Jensen-Shannon distance
+- **Schema Validation**: Pydantic-based type and range checking
+- **Staleness Detection**: Configurable time-based feature freshness
+- **Metrics Store**: SQLite with HTTP API (Prometheus-ready)
+- **Dashboard**: Streamlit UI with time-series and alert visualization
+- **Alerting**: Webhook/email notifications for drift and staleness
 
 ## Quickstart (Local with Docker Compose)
 
@@ -137,6 +160,121 @@ jobs:
       - run: ruff check app tests
       - run: pytest -q
 ```
+
+## Acceptance Criteria
+
+### ✅ Core Functionality
+- [x] **Batch Processing**: Spark job reads parquet/CSV and computes metrics
+- [x] **Streaming**: aiokafka consumer processes Kafka events in real-time
+- [x] **Schema Validation**: Pydantic validates feature records (types, ranges)
+- [x] **Drift Detection**: PSI, KS test, Chi-squared, Jensen-Shannon implemented
+- [x] **Staleness Detection**: Configurable threshold-based feature freshness
+- [x] **Metrics Storage**: SQLite with HTTP API for metrics persistence
+- [x] **Dashboard**: Streamlit UI showing features, metrics, and alerts
+- [x] **Alerting**: Webhook/email notifications for drift and staleness
+
+### ✅ Technical Requirements
+- [x] **Python 3.10+** with proper packaging (pyproject.toml)
+- [x] **Docker Compose** with all services (Kafka, metrics, dashboard, etc.)
+- [x] **Modular Design** allowing easy data source swapping
+- [x] **Configurable Thresholds** via environment variables
+- [x] **Comprehensive Testing** with pytest and coverage
+- [x] **CI/CD Pipeline** with GitHub Actions
+- [x] **Documentation** with examples and notebooks
+
+### ✅ Sample Data & Examples
+- [x] **Sample CSV** with synthetic feature data
+- [x] **Kafka Producer** script for generating test data
+- [x] **Jupyter Notebook** demonstrating batch analysis
+- [x] **API Documentation** with FastAPI auto-generated docs
+
+### ✅ Environment Variables
+```bash
+# Kafka Configuration
+KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+KAFKA_TOPIC=feature-events
+
+# Metrics Store
+METRICS_API=http://fastapi-api:8000
+METRICS_DB_PATH=data/metrics.db
+
+# Thresholds
+PSI_THRESHOLD=0.2
+KS_PVALUE_THRESHOLD=0.01
+STALENESS_THRESHOLD_SECONDS=86400
+
+# Alerting
+ALERT_WEBHOOK_URL=https://hooks.slack.com/...
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+```
+
+### ✅ Sample Output
+
+**Metrics JSON:**
+```json
+{
+  "feature": "feature_value",
+  "timestamp": 1704067200.0,
+  "stats": {
+    "count": 1000,
+    "mean": 50.2,
+    "std": 10.5,
+    "min": 25.1,
+    "max": 75.8,
+    "p50": 49.8,
+    "p95": 68.2,
+    "last_seen": 1704067200.0
+  },
+  "drift": {
+    "psi": 0.15,
+    "ks_statistic": 0.08,
+    "ks_pvalue": 0.05
+  }
+}
+```
+
+**Alert Message:**
+```json
+{
+  "timestamp": 1704067200.0,
+  "level": "warning",
+  "subject": "Drift Detected: feature_value",
+  "message": "PSI score 0.25 exceeds threshold 0.2"
+}
+```
+
+### ✅ Run Commands
+
+**Start all services:**
+```bash
+docker-compose up -d --build
+```
+
+**Run batch analysis:**
+```bash
+python -m src.feature_monitor.spark_job --input examples/features_sample.csv --features feature_value
+```
+
+**Start streaming consumer:**
+```bash
+python -m src.feature_monitor.stream_consumer
+```
+
+**Generate test data:**
+```bash
+python examples/producer.py --rate 10 --duration 60
+```
+
+**Run tests:**
+```bash
+pytest tests/ -v --cov=src/
+```
+
+**Access services:**
+- Dashboard: http://localhost:8501
+- API: http://localhost:8001
+- Prometheus: http://localhost:9090
 
 ## License
 MIT
