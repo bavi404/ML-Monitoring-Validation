@@ -53,7 +53,8 @@ services:
       - kafka
     environment:
       - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-    command: bash -lc "python -m app.scripts.seed_kafka"
+      - KAFKA_TOPIC=feature-events
+    command: bash -lc "python examples/producer.py --bootstrap-servers kafka:9092 --topic feature-events --rate 1"
 
   feature-processor:
     build: .
@@ -89,21 +90,33 @@ services:
       - STALE_THRESHOLD_SECS=600
     command: bash -lc "python -m app.workers.alert_worker"
 
+  batch-job:
+    build: .
+    depends_on:
+      - metrics
+    environment:
+      - METRICS_API=http://metrics:8000
+    volumes:
+      - ./data:/app/data
+      - ./examples:/app/examples
+      - ./scripts:/app/scripts
+    command: bash -lc "sleep 30 && /app/scripts/run_spark_batch.sh"
+
   dashboard:
     build: .
     environment:
       - PROMETHEUS_URL=http://prometheus:9090
-      - METRICS_API=http://metrics:8000
+      - METRICS_API=http://fastapi-api:8000
       - ALERTS_FILE=/app/data/alerts.jsonl
     depends_on:
-      - metrics
+      - fastapi-api
       - kafka
     volumes:
       - ./data:/app/data
       - ./config:/app/config
     ports:
       - "8501:8501"
-    command: bash -lc "streamlit run app/dashboard.py --server.port 8501 --server.address 0.0.0.0"
+    command: bash -lc "streamlit run streamlit_app/app.py --server.port 8501 --server.address 0.0.0.0"
 
   prometheus:
     image: prom/prometheus:v2.54.1

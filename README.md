@@ -274,7 +274,49 @@ pytest tests/ -v --cov=src/
 **Access services:**
 - Dashboard: http://localhost:8501
 - API: http://localhost:8001
+- Metrics Store: http://localhost:8000
 - Prometheus: http://localhost:9090
+
+## ✅ Acceptance Criteria Verification
+
+After running `docker-compose up -d --build`, all the following must work:
+
+### 1. **Sample Producer** ✅
+- `examples/producer.py` continuously sends feature rows to Kafka
+- Generates synthetic data with configurable drift patterns
+- Accessible via: `docker-compose logs feature-producer`
+
+### 2. **Stream Consumer** ✅
+- Ingest Kafka events, validate schema, compute rolling metrics
+- Writes metrics to SQLite database via metrics-store API
+- Accessible via: `docker-compose logs feature-stream-consumer`
+
+### 3. **Batch Spark Job** ✅
+- Processes `examples/features_sample.csv` for historical metrics
+- Persists computed metrics to database
+- Accessible via: `docker-compose logs batch-job`
+
+### 4. **Streamlit Dashboard** ✅
+- Visualizes features at http://localhost:8501
+- Shows staleness indicators and drift scores
+- Real-time metrics and alert visualization
+
+### 5. **FastAPI Endpoints** ✅
+- Available at http://localhost:8001
+- Returns metrics via `/features` and alerts via `/alerts`
+- Auto-generated docs at http://localhost:8001/docs
+
+### 6. **Alert Generation** ✅
+- Alerts generated for drift detection and staleness
+- Visible via `/alerts` endpoint and dashboard
+- Integration test injects drifted data and verifies alerts
+
+### **Run Acceptance Test:**
+```bash
+python scripts/test_acceptance_criteria.py
+```
+
+This script verifies all criteria are met and provides detailed status reports.
 
 ## License
 MIT
