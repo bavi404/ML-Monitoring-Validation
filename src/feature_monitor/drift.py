@@ -7,51 +7,75 @@ Drift detection utilities:
 - Chi-square and Jensen-Shannon for categorical
 """
 
-from typing import Tuple
+from typing import Tuple, Dict
 
 import numpy as np
 import pandas as pd
 from scipy import stats
 
 
-def ks_test_numeric(ref: pd.Series, cur: pd.Series) -> Tuple[float, float]:
-    ref = ref.dropna()
-    cur = cur.dropna()
-    if len(ref) == 0 or len(cur) == 0:
+def psi(expected: np.ndarray, actual: np.ndarray, buckets: int = 10) -> float:
+    """Calculate Population Stability Index between expected and actual distributions."""
+    expected = expected[~np.isnan(expected)]
+    actual = actual[~np.isnan(actual)]
+    if len(expected) == 0 or len(actual) == 0:
+        return 0.0
+    quantiles = np.linspace(0, 1, buckets + 1)
+    edges = np.unique(np.quantile(expected, quantiles))
+    if len(edges) < 2:
+        return 0.0
+    expected_hist, _ = np.histogram(expected, bins=edges)
+    actual_hist, _ = np.histogram(actual, bins=edges)
+    expected_pct = expected_hist / max(expected_hist.sum(), 1)
+    actual_pct = actual_hist / max(actual_hist.sum(), 1)
+    expected_pct = np.clip(expected_pct, 1e-6, None)
+    actual_pct = np.clip(actual_pct, 1e-6, None)
+    return float(np.sum((expected_pct - actual_pct) * np.log(expected_pct / actual_pct)))
+
+
+def ks_test(expected: np.ndarray, actual: np.ndarray) -> Tuple[float, float]:
+    """Perform two-sample Kolmogorov-Smirnov test."""
+    expected = expected[~np.isnan(expected)]
+    actual = actual[~np.isnan(actual)]
+    if len(expected) == 0 or len(actual) == 0:
         return 0.0, 1.0
-    stat, pvalue = stats.ks_2samp(ref, cur, alternative="two-sided", mode="auto")
+    stat, pvalue = stats.ks_2samp(expected, actual, alternative="two-sided", mode="auto")
     return float(stat), float(pvalue)
 
 
-def psi(ref: pd.Series, cur: pd.Series, bins: int = 10) -> float:
-    ref = ref.dropna()
-    cur = cur.dropna()
-    if len(ref) == 0 or len(cur) == 0:
-        return 0.0
-    quantiles = np.linspace(0, 1, bins + 1)
-    edges = np.unique(np.quantile(ref, quantiles))
-    if len(edges) < 2:
-        return 0.0
-    ref_hist, _ = np.histogram(ref, bins=edges)
-    cur_hist, _ = np.histogram(cur, bins=edges)
-    ref_pct = ref_hist / max(ref_hist.sum(), 1)
-    cur_pct = cur_hist / max(cur_hist.sum(), 1)
-    ref_pct = np.clip(ref_pct, 1e-6, None)
-    cur_pct = np.clip(cur_pct, 1e-6, None)
-    return float(np.sum((ref_pct - cur_pct) * np.log(ref_pct / cur_pct)))
+def categorical_chi2(expected_counts: Dict[str, int], actual_counts: Dict[str, int]) -> Tuple[float, float]:
+    """Perform chi-square test for categorical data."""
+    all_categories = sorted(set(expected_counts.keys()) | set(actual_counts.keys()))
+    if not all_categories:
+        return 0.0, 1.0
+    
+    expected_vec = np.array([expected_counts.get(cat, 0) for cat in all_categories])
+    actual_vec = np.array([actual_counts.get(cat, 0) for cat in all_categories])
+    
+    if expected_vec.sum() == 0 or actual_vec.sum() == 0:
+        return 0.0, 1.0
+    
+    table = np.vstack([expected_vec, actual_vec])
+    chi2, p, _, _ = stats.chi2_contingency(table)
+    return float(chi2), float(p)
+
+
+# Legacy functions for backward compatibility
+def ks_test_numeric(ref: pd.Series, cur: pd.Series) -> Tuple[float, float]:
+    """Legacy function for backward compatibility."""
+    return ks_test(ref.values, cur.values)
+
+
+def psi_legacy(ref: pd.Series, cur: pd.Series, bins: int = 10) -> float:
+    """Legacy function for backward compatibility."""
+    return psi(ref.values, cur.values, bins)
 
 
 def chi2_categorical(ref: pd.Series, cur: pd.Series) -> Tuple[float, float]:
-    ref_counts = ref.value_counts()
-    cur_counts = cur.value_counts()
-    cats = sorted(set(ref_counts.index) | set(cur_counts.index))
-    ref_vec = np.array([ref_counts.get(c, 0) for c in cats])
-    cur_vec = np.array([cur_counts.get(c, 0) for c in cats])
-    if ref_vec.sum() == 0 or cur_vec.sum() == 0:
-        return 0.0, 1.0
-    table = np.vstack([ref_vec, cur_vec])
-    chi2, p, _, _ = stats.chi2_contingency(table)
-    return float(chi2), float(p)
+    """Legacy function for backward compatibility."""
+    ref_counts = ref.value_counts().to_dict()
+    cur_counts = cur.value_counts().to_dict()
+    return categorical_chi2(ref_counts, cur_counts)
 
 
 def jensen_shannon_categorical(ref: pd.Series, cur: pd.Series) -> float:

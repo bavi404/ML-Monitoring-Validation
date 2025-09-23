@@ -5,6 +5,13 @@ from typing import Any, Dict, List
 from datetime import datetime
 
 
+def is_stale(last_seen_ts: datetime, threshold_seconds: int) -> bool:
+    """Check if a feature is stale based on last seen timestamp."""
+    current_time = datetime.now()
+    time_diff = (current_time - last_seen_ts).total_seconds()
+    return time_diff > threshold_seconds
+
+
 def parse_timestamp(ts: Any) -> float:
     """Parse timestamp from various formats to Unix timestamp."""
     if isinstance(ts, (int, float)):
