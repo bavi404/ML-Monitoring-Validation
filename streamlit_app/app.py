@@ -184,7 +184,7 @@ def show_alerts():
         st.info("No alerts available")
         return
     
-    # Alerts table
+    # Alerts table with severity styling
     df = pd.DataFrame([
         {
             "Timestamp": datetime.fromtimestamp(alert["timestamp"]).strftime("%Y-%m-%d %H:%M:%S"),
@@ -195,14 +195,55 @@ def show_alerts():
         for alert in alerts
     ])
     
-    st.dataframe(df, use_container_width=True)
+    # Color code severity levels
+    def color_severity(val):
+        if val == "CRITICAL":
+            return "background-color: #ffebee; color: #c62828"
+        elif val == "WARNING":
+            return "background-color: #fff3e0; color: #ef6c00"
+        elif val == "INFO":
+            return "background-color: #e3f2fd; color: #1565c0"
+        return ""
+    
+    styled_df = df.style.applymap(color_severity, subset=['Level'])
+    st.dataframe(styled_df, use_container_width=True)
     
     # Alert level distribution
     if alerts:
         st.subheader("Alert Level Distribution")
         level_counts = df['Level'].value_counts()
-        fig = px.pie(values=level_counts.values, names=level_counts.index, title="Alert Levels")
+        
+        # Color mapping for pie chart
+        color_map = {
+            "CRITICAL": "#c62828",
+            "WARNING": "#ef6c00", 
+            "INFO": "#1565c0"
+        }
+        colors = [color_map.get(level, "#757575") for level in level_counts.index]
+        
+        fig = px.pie(
+            values=level_counts.values, 
+            names=level_counts.index, 
+            title="Alert Levels",
+            color_discrete_sequence=colors
+        )
         st.plotly_chart(fig, use_container_width=True)
+        
+        # Alert trends over time
+        st.subheader("Alert Trends")
+        df['datetime'] = pd.to_datetime(df['Timestamp'])
+        df['date'] = df['datetime'].dt.date
+        
+        daily_counts = df.groupby(['date', 'Level']).size().reset_index(name='count')
+        fig_trend = px.bar(
+            daily_counts, 
+            x='date', 
+            y='count', 
+            color='Level',
+            title="Daily Alert Counts",
+            color_discrete_map=color_map
+        )
+        st.plotly_chart(fig_trend, use_container_width=True)
 
 def is_stale(metric: dict) -> bool:
     """Check if a feature is stale based on last seen timestamp."""
